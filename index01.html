@@ -12,7 +12,7 @@
         #ui-layer {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             pointer-events: none; z-index: 10;
-            display: flex; flex-direction: column; justify-content: space-between; p-4;
+            display: flex; flex-direction: column; justify-content: space-between;
         }
         
         .hud-text {
@@ -24,11 +24,6 @@
         
         h1 { margin: 0; font-weight: 300; letter-spacing: 2px; font-size: 1.5rem; text-transform: uppercase; }
         p { margin: 5px 0 0 0; font-size: 0.9rem; color: #88c; }
-
-        .loading {
-            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            color: #fff; font-size: 1.2rem; animation: pulse 1s infinite;
-        }
 
         #btn-fullscreen {
             background: rgba(255, 255, 255, 0.1);
@@ -42,8 +37,6 @@
 
         /* Hidden Video Element for MediaPipe */
         #input-video { display: none; }
-
-        @keyframes pulse { 0% { opacity: 0.5; } 100% { opacity: 1; } }
     </style>
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -58,7 +51,7 @@
         <div class="hud-text">
             <h1>Kepler Saturn</h1>
             <p>Show Hand: Open/Close to Zoom & Disperse</p>
-            <div id="status">Initializing Camera...</div>
+            <div id="status" style="margin-top:10px; color:yellow;">Initializing Camera...</div>
         </div>
         <button id="btn-fullscreen">Full Screen</button>
     </div>
@@ -80,54 +73,39 @@
         varying vec3 vColor;
         varying float vAlpha;
 
-        // Pseduo-random function
-        float random(vec2 st) {
-            return fract(sin(dot(st.xy, vec2(12.9898,78.233))) * 43758.5453123);
-        }
-
         void main() {
             vColor = customColor;
 
             // 1. KEPLER ORBIT CALCULATION
-            // Angle changes over time based on speed
             float currentAngle = orbitAngleOffset + uTime * orbitSpeed;
             
-            // Standard orbital position (Flat ring)
             vec3 orbitPos;
             orbitPos.x = cos(currentAngle) * orbitRadius;
             orbitPos.z = sin(currentAngle) * orbitRadius;
-            orbitPos.y = 0.0 + sin(uTime * 0.5 + orbitRadius) * 0.5; // Slight vertical wave
+            orbitPos.y = 0.0 + sin(uTime * 0.5 + orbitRadius) * 0.5;
 
-            // Core sphere logic (if radius is very small)
             if(orbitRadius < 5.0) {
-                 orbitPos = position; // Use original sphere positions for core
+                 orbitPos = position; 
             }
 
             // 2. CHAOS LOGIC (The "Zoom Effect")
-            // When uScale is high, we introduce noise
             float chaosThreshold = 2.5; 
-            float chaosFactor = smoothstep(chaosThreshold, 4.5, uScale); // 0.0 to 1.0 based on scale
+            float chaosFactor = smoothstep(chaosThreshold, 4.5, uScale); 
             
-            // High frequency jitter (Brownian motion simulation)
             vec3 chaosPos = randomDir * (sin(uTime * 20.0 + orbitRadius) * 5.0 + 5.0); 
             
-            // Blend between orderly orbit and chaos
             vec3 finalPos = mix(orbitPos, orbitPos + chaosPos, chaosFactor);
 
             // 3. APPLY HAND SCALE
-            // We scale the position relative to center
             vec3 viewPosition = finalPos * uScale;
 
             vec4 mvPosition = modelViewMatrix * vec4(viewPosition, 1.0);
             
             // 4. SIZE ATTENUATION & BRIGHTNESS
-            // Make particles larger when closer
             gl_PointSize = size * (300.0 / -mvPosition.z);
             
-            // Brightness Logic: Darker when small/far, Brighter when large/close
-            // We pass opacity to fragment shader
-            float brightness = 0.3 + (uScale * 0.2); // Base brightness increases with zoom
-            if (chaosFactor > 0.0) brightness += chaosFactor * 0.5; // Extra flash in chaos
+            float brightness = 0.3 + (uScale * 0.2); 
+            if (chaosFactor > 0.0) brightness += chaosFactor * 0.5; 
             
             vAlpha = brightness;
 
@@ -141,11 +119,9 @@
         varying float vAlpha;
 
         void main() {
-            // Circular particle texture generation
             float r = distance(gl_PointCoord, vec2(0.5));
             if (r > 0.5) discard;
 
-            // Soft glow gradient
             float glow = 1.0 - (r * 2.0);
             glow = pow(glow, 1.5); 
 
@@ -157,7 +133,6 @@
         // --- 1. SETUP THREE.JS SCENE ---
         const container = document.getElementById('canvas-container');
         const scene = new THREE.Scene();
-        // Fog to fade out distant particles
         scene.fog = new THREE.FogExp2(0x000000, 0.002);
 
         const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -170,7 +145,7 @@
         container.appendChild(renderer.domElement);
 
         // --- 2. PARTICLE SYSTEM CREATION ---
-        const PARTICLE_COUNT = 60000; // High count for "Extreme Graphics"
+        const PARTICLE_COUNT = 60000;
         const geometry = new THREE.BufferGeometry();
 
         const positions = [];
@@ -181,50 +156,39 @@
         const orbitAngles = [];
         const randomDirs = [];
 
-        const colorInside = new THREE.Color(0xffaa33); // Saturn Gold
-        const colorOutside = new THREE.Color(0x5588ff); // Ice Blue rings
+        const colorInside = new THREE.Color(0xffaa33);
+        const colorOutside = new THREE.Color(0x5588ff);
 
         for (let i = 0; i < PARTICLE_COUNT; i++) {
-            // Determine if particle is Core or Ring
-            const isCore = Math.random() < 0.15; // 15% particles in core
-            
+            const isCore = Math.random() < 0.15;
             let x, y, z, r, g, b, radius, speed, angle;
 
             if (isCore) {
-                // Sphere Core
                 const theta = Math.random() * Math.PI * 2;
                 const phi = Math.acos((Math.random() * 2) - 1);
-                const r_sphere = Math.random() * 4.0; // Core radius
+                const r_sphere = Math.random() * 4.0;
                 
                 x = r_sphere * Math.sin(phi) * Math.cos(theta);
                 y = r_sphere * Math.sin(phi) * Math.sin(theta);
                 z = r_sphere * Math.cos(phi);
                 
-                radius = 0; // Handled specially in shader
-                speed = 0.5; // Slow rotation for core
+                radius = 0; 
+                speed = 0.5;
                 angle = 0;
 
                 r = colorInside.r + Math.random() * 0.2;
                 g = colorInside.g + Math.random() * 0.2;
                 b = colorInside.b;
             } else {
-                // Ring Disc
-                // Gaussian distribution for ring density
                 const ringStart = 8.0;
                 const ringEnd = 25.0;
                 radius = ringStart + Math.random() * (ringEnd - ringStart);
-                
                 angle = Math.random() * Math.PI * 2;
-                
-                // Base position (flattened later in shader)
                 x = Math.cos(angle) * radius;
-                y = (Math.random() - 0.5) * 0.5; // Thin disc
+                y = (Math.random() - 0.5) * 0.5;
                 z = Math.sin(angle) * radius;
-
-                // KEPLER'S LAW APPROXIMATION: V ~ 1/sqrt(r)
                 speed = 5.0 / Math.sqrt(radius); 
 
-                // Mix colors based on distance
                 const mixRatio = (radius - ringStart) / (ringEnd - ringStart);
                 r = THREE.MathUtils.lerp(colorInside.r, colorOutside.r, mixRatio);
                 g = THREE.MathUtils.lerp(colorInside.g, colorOutside.g, mixRatio);
@@ -233,12 +197,10 @@
 
             positions.push(x, y, z);
             colors.push(r, g, b);
-            sizes.push((Math.random() * 2.0) + 0.5); // Random sizes
+            sizes.push((Math.random() * 2.0) + 0.5);
             orbitRadii.push(radius);
             orbitSpeeds.push(speed);
             orbitAngles.push(angle);
-            
-            // Random direction vector for "Chaos" mode
             randomDirs.push(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5);
         }
 
@@ -250,7 +212,6 @@
         geometry.setAttribute('orbitAngleOffset', new THREE.Float32BufferAttribute(orbitAngles, 1));
         geometry.setAttribute('randomDir', new THREE.Float32BufferAttribute(randomDirs, 3));
 
-        // Shader Material
         const material = new THREE.ShaderMaterial({
             uniforms: {
                 uTime: { value: 0 },
@@ -270,7 +231,6 @@
         const videoElement = document.getElementById('input-video');
         const statusElement = document.getElementById('status');
         
-        // Target scale (calculated from hand) vs Current scale (for smoothing)
         let targetScale = 1.0;
         let currentScale = 1.0;
 
@@ -280,30 +240,20 @@
                 statusElement.style.color = "#00ff00";
 
                 const landmarks = results.multiHandLandmarks[0];
-                
-                // Calculate distance between Thumb Tip (4) and Index Tip (8)
                 const thumbTip = landmarks[4];
                 const indexTip = landmarks[8];
-                
-                // Euclidian distance
                 const distance = Math.sqrt(
                     Math.pow(thumbTip.x - indexTip.x, 2) + 
                     Math.pow(thumbTip.y - indexTip.y, 2)
                 );
 
-                // Map distance (approx 0.02 to 0.5) to Scale (1.0 to 5.0)
-                // When fingers closed (small dist) -> Scale 1.0 (Small Saturn)
-                // When fingers open (large dist) -> Scale 5.0 (Big/Chaos)
-                
-                let val = (distance - 0.05) * 8.0; // Normalize
+                let val = (distance - 0.05) * 8.0; 
                 if(val < 0) val = 0;
-                
-                // Base scale + dynamic expansion
                 targetScale = 1.0 + (val * 4.0);
             } else {
                 statusElement.innerText = "No Hand Detected";
                 statusElement.style.color = "white";
-                targetScale = 1.0; // Reset to default if no hand
+                targetScale = 1.0;
             }
         }
 
@@ -320,7 +270,6 @@
         
         hands.onResults(onResults);
 
-        // Camera setup
         const cameraUtils = new Camera(videoElement, {
             onFrame: async () => {
                 await hands.send({image: videoElement});
@@ -334,30 +283,18 @@
             statusElement.innerText = "Camera Error: " + err;
         });
 
-        // --- 4. RENDER LOOP & INTERACTION ---
-        
-        // Interaction smoothing
-        function updatePhysics() {
-            // Linear Interpolation (Lerp) for smooth zoom
-            currentScale += (targetScale - currentScale) * 0.1;
-            
-            material.uniforms.uScale.value = currentScale;
-            material.uniforms.uTime.value += 0.01;
-            
-            // Subtle rotation of the whole system
-            particleSystem.rotation.z = 0.2; // Tilt Saturn
-            particleSystem.rotation.y += 0.002;
-        }
-
         function animate() {
             requestAnimationFrame(animate);
-            updatePhysics();
+            currentScale += (targetScale - currentScale) * 0.1;
+            material.uniforms.uScale.value = currentScale;
+            material.uniforms.uTime.value += 0.01;
+            particleSystem.rotation.z = 0.2; 
+            particleSystem.rotation.y += 0.002;
             renderer.render(scene, camera);
         }
 
         animate();
 
-        // --- 5. UI HANDLERS ---
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
@@ -373,7 +310,6 @@
                 }
             }
         });
-
     </script>
 </body>
 </html>
